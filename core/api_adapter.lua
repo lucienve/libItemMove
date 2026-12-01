@@ -276,11 +276,13 @@ end
 --- @return number? itemID Item ID if slot contains an item
 function APIAdapter.GetContainerItemID(bag, slot)
     if C_Container and C_Container.GetContainerItemID then
-        return C_Container.GetContainerItemID(bag, slot)
+        local itemID = C_Container.GetContainerItemID(bag, slot)
+        return itemID
     end
     local getItemID = _G["GetContainerItemID"]
     if getItemID then
-        return getItemID(bag, slot)
+        local itemID = getItemID(bag, slot)
+        return itemID
     end
     local info = APIAdapter.GetContainerItemInfo(bag, slot)
     return info and info.itemID
@@ -350,14 +352,19 @@ function APIAdapter.PickupGuildBankItem(tab, slot)
     end
 end
 
---- Returns cursor payload type and extra info (e.g. "item", itemID).
+--- Returns cursor payload type and extra info (e.g. "item", itemID, itemLink).
+--- Normalizes WoW's zero-value empty return to an explicit nil.
 --- @return string? cursorType "item" | "money" | "spell" | nil
 --- @return any info1 Primary cursor info (e.g. item ID)
 --- @return any info2 Secondary cursor info
 function APIAdapter.GetCursorInfo()
     local getCursor = _G["GetCursorInfo"]
     if getCursor then
-        return getCursor()
+        local cursorType, info1, info2 = getCursor()
+        if cursorType == nil then
+            return nil
+        end
+        return cursorType, info1, info2
     end
     return nil
 end

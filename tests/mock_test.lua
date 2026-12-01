@@ -41,6 +41,9 @@ local cursorState = nil
 local cursorItemId = nil
 local cursorSrcInfo = nil
 _G.GetCursorInfo = function()
+    if cursorState == nil then
+        return
+    end
     return cursorState, cursorItemId
 end
 
@@ -2093,6 +2096,209 @@ do
     mockContainers = t20OrigMockContainers
     mockGuildBank = t20OrigMockGuildBank
     print("[PASS] MoveSlot Pickup vs Split dispatch and strict client simulation tests passed.")
+end
+
+-- Test 21: Zero-value WoW API return normalization and timeout logging (Issue #17)
+do
+    local t21OrigGetCursorInfo = _G.GetCursorInfo
+    local t21OrigCContainer = _G.C_Container
+    local t21OrigGetContainerItemID = _G.GetContainerItemID
+    local t21OrigPickupGuildBankItem = _G.PickupGuildBankItem
+    local t21OrigPickupContainerItem = _G.C_Container.PickupContainerItem
+    local t21OrigCContainerGetItemID = _G.C_Container.GetContainerItemID
+    local t21OrigChatFrame = _G.DEFAULT_CHAT_FRAME
+    local t21OrigDebug = lib.Debug
+    local t21OrigMockContainers = mockContainers
+    local t21OrigMockGuildBank = mockGuildBank
+    local t21OrigActiveTab = activeGuildBankTab
+
+    -- 21a: Direct APIAdapter.GetCursorInfo() normalization
+    _G.GetCursorInfo = function()
+        return
+    end
+    local countEmptyCursor = select("#", Private.APIAdapter.GetCursorInfo())
+    local valEmptyCursor = Private.APIAdapter.GetCursorInfo()
+    assert(countEmptyCursor == 1 and valEmptyCursor == nil,
+        "Test 21a: APIAdapter.GetCursorInfo must normalize 0-return empty cursor to 1 nil value")
+    assert(tostring(Private.APIAdapter.GetCursorInfo()) == "nil",
+        "Test 21a: tostring(APIAdapter.GetCursorInfo()) must evaluate to 'nil' on empty cursor")
+
+    _G.GetCursorInfo = function()
+        return "item", 12345, "item:12345"
+    end
+    local cType, cId, cLink = Private.APIAdapter.GetCursorInfo()
+    assert(cType == "item" and cId == 12345 and cLink == "item:12345",
+        "Test 21a: APIAdapter.GetCursorInfo must preserve multi-return values when cursor has an item")
+
+    -- 21b: Direct APIAdapter.GetContainerItemID() normalization
+    _G.C_Container.GetContainerItemID = function()
+        return
+    end
+    local countEmptySlot = select("#", Private.APIAdapter.GetContainerItemID(0, 4))
+    local valEmptySlot = Private.APIAdapter.GetContainerItemID(0, 4)
+    assert(countEmptySlot == 1 and valEmptySlot == nil,
+        "Test 21b: APIAdapter.GetContainerItemID (C_Container) must normalize 0-return to 1 nil value")
+    assert(tostring(Private.APIAdapter.GetContainerItemID(0, 4)) == "nil",
+        "Test 21b: tostring(APIAdapter.GetContainerItemID()) must evaluate to 'nil'")
+
+    _G.C_Container = nil
+    _G.GetContainerItemID = function()
+        return
+    end
+    local countLegacyEmptySlot = select("#", Private.APIAdapter.GetContainerItemID(0, 4))
+    local valLegacyEmptySlot = Private.APIAdapter.GetContainerItemID(0, 4)
+    assert(countLegacyEmptySlot == 1 and valLegacyEmptySlot == nil,
+        "Test 21b: APIAdapter.GetContainerItemID (legacy) must normalize 0-return to 1 nil value")
+
+    _G.C_Container = t21OrigCContainer
+    _G.C_Container.GetContainerItemID = t21OrigCContainerGetItemID
+    _G.GetContainerItemID = t21OrigGetContainerItemID
+    _G.GetCursorInfo = t21OrigGetCursorInfo
+
+    -- 21c: End-to-end BagToGuildBank timeout with 0-return empty cursor (Debug=false and Debug=true)
+    _G.PickupGuildBankItem = function()
+        if cursorSrcInfo then
+            cursorSrcInfo.heldSplit = nil
+        end
+        cursorState = nil
+        cursorItemId = nil
+        cursorSrcInfo = nil
+    end
+
+    for _, debugEnabled in ipairs({ false, true }) do
+        cursorState = nil
+        cursorItemId = nil
+        cursorSrcInfo = nil
+        mockContainers = {
+            [0] = {
+                [1] = { itemID = 7901, stackCount = 1, isLocked = false, isBound = false, hyperlink = "item:7901" }
+            }
+        }
+        mockGuildBank = { [2] = {} }
+        activeGuildBankTab = 2
+
+        local logged = {}
+        _G.DEFAULT_CHAT_FRAME = {
+            AddMessage = function(_, msg)
+                table.insert(logged, msg)
+            end
+        }
+        lib.Debug = debugEnabled
+
+        local timedOut = false
+        local done = false
+        lib:Move({ ["i:7901"] = 1 }, "BagToGuildBank", function(event)
+            if event == "TIMEOUT_ERROR" then timedOut = true end
+            if event == "DONE" then done = true end
+        end)
+
+        local t21Ticks = 0
+        while frameShown and t21Ticks < 300 do
+            t21Ticks = t21Ticks + 1
+            if frameScript then frameScript(nil, 0.05) end
+        end
+
+        assert(not frameShown, "Test 21c: Scheduler frame must hide after timeout")
+        assert(timedOut == true and done == true,
+            "Test 21c (Debug=" .. tostring(debugEnabled) .. "): BagToGuildBank timeout with empty cursor must emit TIMEOUT_ERROR and DONE")
+        if debugEnabled then
+            assert(#logged >= 1, "Test 21c: Expected timeout debug message when lib.Debug=true")
+            local foundDetails = false
+            for _, msg in ipairs(logged) do
+                if msg:find("TIMEOUT DETAILS:", 1, true) and msg:find("Cursor=nil", 1, true) then
+                    foundDetails = true
+                    break
+                end
+            end
+            assert(foundDetails, "Test 21c: Expected TIMEOUT DETAILS log containing Cursor=nil")
+        else
+            assert(#logged == 0, "Test 21c: Expected no debug output when lib.Debug=false")
+        end
+    end
+
+    -- 21d: End-to-end BagToBank timeout when C_Container.GetContainerItemID returns 0 values on empty target slot
+    _G.C_Container.PickupContainerItem = function(bag, slot)
+        if cursorState == "item" and bag == -1 then
+            if cursorSrcInfo then
+                cursorSrcInfo.heldSplit = nil
+            end
+            cursorState = nil
+            cursorItemId = nil
+            cursorSrcInfo = nil
+            return
+        end
+        t21OrigPickupContainerItem(bag, slot)
+    end
+    _G.C_Container.GetContainerItemID = function(bag, slot)
+        local info = _G.C_Container.GetContainerItemInfo(bag, slot)
+        if not info then
+            return
+        end
+        return info.itemID
+    end
+
+    cursorState = nil
+    cursorItemId = nil
+    cursorSrcInfo = nil
+    mockContainers = {
+        [0] = {
+            [1] = { itemID = 7902, stackCount = 1, isLocked = false, isBound = false, hyperlink = "item:7902" }
+        },
+        [-1] = {}
+    }
+    mockGuildBank = { [2] = {} }
+
+    local loggedBank = {}
+    _G.DEFAULT_CHAT_FRAME = {
+        AddMessage = function(_, msg)
+            table.insert(loggedBank, msg)
+        end
+    }
+    lib.Debug = true
+
+    local bankTimedOut = false
+    local bankDone = false
+    lib:Move({ ["i:7902"] = 1 }, "BagToBank", function(event)
+        if event == "TIMEOUT_ERROR" then bankTimedOut = true end
+        if event == "DONE" then bankDone = true end
+    end)
+
+    local t21BankTicks = 0
+    while frameShown and t21BankTicks < 300 do
+        t21BankTicks = t21BankTicks + 1
+        if frameScript then frameScript(nil, 0.05) end
+    end
+
+    assert(not frameShown, "Test 21d: Scheduler frame must hide after timeout")
+    assert(bankTimedOut == true and bankDone == true,
+        "Test 21d: BagToBank timeout with 0-return GetContainerItemID must emit TIMEOUT_ERROR and DONE")
+    local foundBankDetails = false
+    for _, msg in ipairs(loggedBank) do
+        if msg:find("TIMEOUT DETAILS:", 1, true)
+            and msg:find("ItemID=nil", 1, true)
+            and msg:find("Cursor=nil", 1, true) then
+            foundBankDetails = true
+            break
+        end
+    end
+    assert(foundBankDetails, "Test 21d: Expected TIMEOUT DETAILS log containing ItemID=nil and Cursor=nil")
+
+    -- Restore globals and mock state
+    _G.GetCursorInfo = t21OrigGetCursorInfo
+    _G.C_Container = t21OrigCContainer
+    _G.C_Container.PickupContainerItem = t21OrigPickupContainerItem
+    _G.C_Container.GetContainerItemID = t21OrigCContainerGetItemID
+    _G.GetContainerItemID = t21OrigGetContainerItemID
+    _G.PickupGuildBankItem = t21OrigPickupGuildBankItem
+    _G.DEFAULT_CHAT_FRAME = t21OrigChatFrame
+    lib.Debug = t21OrigDebug
+    mockContainers = t21OrigMockContainers
+    mockGuildBank = t21OrigMockGuildBank
+    activeGuildBankTab = t21OrigActiveTab
+    cursorState = nil
+    cursorItemId = nil
+    cursorSrcInfo = nil
+    print("[PASS] Zero-value WoW API return normalization and timeout logging tests passed.")
 end
 
 print("=== ALL TESTS PASSED SUCCESSFULLY! ===")

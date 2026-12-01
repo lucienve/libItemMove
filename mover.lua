@@ -242,16 +242,22 @@ function Mover.MoveThread(moveQueue, context, callback, dispatchGlobalEvent)
 
         -- Handle timeout failures
         if not didMove then
-            for moveIndex, moveData in pairs(pending) do
-                if not context.isGuildBank or moveIndex == movedSlotId then
-                    local tBag, tSlot = Utils.decode_bagslot(moveData.target)
-                    local sBag, sSlot = Utils.decode_bagslot(moveData.src)
-                    Private.DebugLog("TIMEOUT DETAILS: Item=%s, Qty=%s, Src=[%s,%s] (Qty left=%s, expected end=%s), Dest=[%s,%s] (ItemID=%s, Qty=%s, expected=%s), Cursor=%s",
-                        tostring(moveData.item), tostring(moveData.qty),
-                        tostring(sBag), tostring(sSlot), tostring(context:GetSourceSlotQuantity(moveData.src)), tostring(moveData.endQty),
-                        tostring(tBag), tostring(tSlot), tostring(context:GetTargetSlotItemId(tBag, tSlot)), tostring(context:GetTargetSlotQuantity(moveData.target)), tostring(moveData.expectedDestQty),
-                        tostring(APIAdapter.GetCursorInfo())
-                    )
+            if Private.DebugLog then
+                for moveIndex, moveData in pairs(pending) do
+                    if not context.isGuildBank or moveIndex == movedSlotId then
+                        local tBag, tSlot = Utils.decode_bagslot(moveData.target)
+                        local sBag, sSlot = Utils.decode_bagslot(moveData.src)
+                        local srcQty = context:GetSourceSlotQuantity(moveData.src)
+                        local targetItemId = context:GetTargetSlotItemId(tBag, tSlot)
+                        local targetQty = context:GetTargetSlotQuantity(moveData.target)
+                        local cursorType = APIAdapter.GetCursorInfo()
+                        Private.DebugLog("TIMEOUT DETAILS: Item=%s, Qty=%s, Src=[%s,%s] (Qty left=%s, expected end=%s), Dest=[%s,%s] (ItemID=%s, Qty=%s, expected=%s), Cursor=%s",
+                            tostring(moveData.item), tostring(moveData.qty),
+                            tostring(sBag), tostring(sSlot), tostring(srcQty), tostring(moveData.endQty),
+                            tostring(tBag), tostring(tSlot), tostring(targetItemId), tostring(targetQty), tostring(moveData.expectedDestQty),
+                            tostring(cursorType)
+                        )
+                    end
                 end
             end
             APIAdapter.ClearCursor()

@@ -152,3 +152,8 @@ character bags, character bank, Guild Bank, and account Warbanks.
   `GetSourceSlotItemId`, `IsSlotLocked`, `SlotIdIterator`, redundant context
   overrides, unused `ADDON_NAME` bindings, and unused
   [.luacheckrc](../.luacheckrc) globals).
+- Normalized zero-value returns from `GetCursorInfo` and `GetContainerItemID`
+  to explicit `nil` in [api_adapter.lua](../core/api_adapter.lua), guarded and
+  bound timeout log values in [mover.lua](../mover.lua) (`Mover.MoveThread`),
+  and updated the empty-cursor mock with regression tests in
+  [mock_test.lua](../tests/mock_test.lua) (Issue #17).
