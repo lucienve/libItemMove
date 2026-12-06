@@ -152,8 +152,13 @@ character bags, character bank, Guild Bank, and account Warbanks.
   `GetSourceSlotItemId`, `IsSlotLocked`, `SlotIdIterator`, redundant context
   overrides, unused `ADDON_NAME` bindings, and unused
   [.luacheckrc](../.luacheckrc) globals).
-- Normalized zero-value returns from `GetCursorInfo` and `GetContainerItemID`
-  to explicit `nil` in [api_adapter.lua](../core/api_adapter.lua), guarded and
+- Normalized zero-value returns from `GetCursorInfo` and `GetContainerItemID` to
+  explicit `nil` in [api_adapter.lua](../core/api_adapter.lua), guarded and
   bound timeout log values in [mover.lua](../mover.lua) (`Mover.MoveThread`),
   and updated the empty-cursor mock with regression tests in
   [mock_test.lua](../tests/mock_test.lua) (Issue #17).
+- Updated the Retail TOC interface in [libItemMove.toc](../libItemMove.toc) from
+  `120100` (12.1.0) to `120107` (12.1.7) after verifying live game versions
+  across all supported branches (`16001` WoW Forever 1.60.1, `120107` Retail
+  12.1.7, `50504` Mists of Pandaria Classic 5.5.4, and `11509` Classic Era
+  1.15.9).
