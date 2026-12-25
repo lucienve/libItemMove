@@ -153,8 +153,7 @@ end
 
 --- Returns list of character bank container IDs dynamically based on WoW version.
 --- Classic Era / Mists Classic: -1 (BANK_CONTAINER), optional -3 (Reagent Bank), and Bank Bags 5..11
---- Modern Retail (11.2+ / 12.x): CharacterBankTab_1..6 (6..11) via C_Bank or Enum.BagIndex
---- WoW Forever (16001): CharacterBankTab_1..9 (6..14) via C_Bank or Enum.BagIndex
+--- Modern Retail (12.1.7+) & WoW Forever (16001): CharacterBankTab_1..9 (6..14) via C_Bank or Enum.BagIndex (pre-12.1.7 Retail: 6..11)
 --- @return number[] bankContainers
 function APIAdapter.GetBankContainerIDs()
     -- Modern Retail (11.2+ / 12.x) and WoW Forever (16001): trust C_Bank directly (including {} when 0 tabs are purchased)
@@ -200,8 +199,7 @@ end
 
 --- Returns list of account (Warbank) container IDs dynamically based on WoW version.
 --- Classic Era / Mists Classic: {} (Warbank unsupported)
---- Modern Retail (11.2+ / 12.x): AccountBankTab_1..5 (12..16) via C_Bank or Enum.BagIndex
---- WoW Forever (16001): AccountBankTab_1..9 (15..23) via C_Bank or Enum.BagIndex
+--- Modern Retail (12.1.7+) & WoW Forever (16001): AccountBankTab_1..9 (15..23) via C_Bank or Enum.BagIndex (pre-12.1.7 Retail: 12..16)
 --- @return number[] warbankContainers
 function APIAdapter.GetWarbankContainerIDs()
     local bankTypeAccount = (Enum and Enum.BankType and Enum.BankType.Account) or 2

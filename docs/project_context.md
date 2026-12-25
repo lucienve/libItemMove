@@ -162,3 +162,7 @@ character bags, character bank, Guild Bank, and account Warbanks.
   across all supported branches (`16001` WoW Forever 1.60.1, `120107` Retail
   12.1.7, `50504` Mists of Pandaria Classic 5.5.4, and `11509` Classic Era
   1.15.9).
+- Audited cross-flavor APIs for Patch 12.1.7 and aligned bank/Warbank container
+  ID comments, [api_guide.md](api_guide.md), and
+  [mock_test.lua](../tests/mock_test.lua) with Retail 12.1.7's 9-tab
+  `Enum.BagIndex` expansion (`6..14` Character Bank, `15..23` Account Warbank).

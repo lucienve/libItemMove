@@ -17,7 +17,7 @@ function BankToBag:GetPlayerBags()
     return APIAdapter.GetPlayerBagIDs()
 end
 
---- Returns list of bank container IDs dynamically based on WoW client version (-1, optional -3, 5..11 in Classic; 6..11 in Retail; 6..14 in WoW Forever).
+--- Returns list of bank container IDs dynamically based on WoW client version (-1, optional -3, 5..11 in Classic; 6..14 in Retail 12.1.7+ / WoW Forever, 6..11 in pre-12.1.7 Retail).
 --- @return number[]
 function BankToBag:GetBankContainers()
     return APIAdapter.GetBankContainerIDs()

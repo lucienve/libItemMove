@@ -584,7 +584,7 @@ local emptyWarbankW2B = w2b:GetWarbankContainers()
 assert(#emptyWarbankB2W == 0, "Test 14a: BagToWarbank should return {} when C_Bank and Enum are absent")
 assert(#emptyWarbankW2B == 0, "Test 14a: WarbankToBag should return {} when C_Bank and Enum are absent")
 
--- 14b: Retail Enum.BagIndex fallback (CharacterBankTab_1..6 = 6..11, AccountBankTab_1..5 = 12..16)
+-- 14b: Pre-12.1.7 Retail Enum.BagIndex fallback (CharacterBankTab_1..6 = 6..11, AccountBankTab_1..5 = 12..16)
 _G.Enum = {
     BagIndex = {
         CharacterBankTab_1 = 6,
@@ -610,7 +610,7 @@ assert(#retailWarbankB2W == 5 and retailWarbankB2W[1] == 12 and retailWarbankB2W
 assert(#retailWarbankW2B == 5 and retailWarbankW2B[1] == 12 and retailWarbankW2B[5] == 16,
     "Test 14b: Retail WarbankToBag fallback should resolve AccountBankTab 12..16")
 
--- 14c: WoW Forever Enum.BagIndex fallback (CharacterBankTab_1..9 = 6..14, AccountBankTab_1..9 = 15..23)
+-- 14c: Retail 12.1.7+ & WoW Forever Enum.BagIndex fallback (CharacterBankTab_1..9 = 6..14, AccountBankTab_1..9 = 15..23)
 _G.Enum = {
     BagIndex = {
         Keyring = -1,
@@ -644,7 +644,7 @@ assert(#foreverWarbankB2W == 9 and foreverWarbankB2W[1] == 15 and foreverWarbank
 assert(#foreverWarbankW2B == 9 and foreverWarbankW2B[1] == 15 and foreverWarbankW2B[9] == 23,
     "Test 14c: Forever WarbankToBag fallback should resolve AccountBankTab 15..23")
 
--- 14d: Dynamic C_Bank querying on Retail
+-- 14d: Dynamic C_Bank querying on pre-12.1.7 Retail and Retail 12.1.7+
 _G.C_Bank = {
     FetchPurchasedBankTabIDs = function(bankType)
         if bankType == 2 then -- Enum.BankType.Account
@@ -661,12 +661,34 @@ _G.C_Bank = {
 
 local activeWarbankTabs = b2w:GetWarbankContainers()
 assert(#activeWarbankTabs == 2 and activeWarbankTabs[1] == 12 and activeWarbankTabs[2] == 13,
-    "Test 14d: Dynamic Warbank tab query failed")
+    "Test 14d: Dynamic pre-12.1.7 Retail Warbank tab query failed")
 assert(b2w:HasPermission() == true, "Test 14d: Warbank permission check failed")
 
 local modernBankTabs = Private.APIAdapter.GetBankContainerIDs()
 assert(#modernBankTabs == 3 and modernBankTabs[1] == 6 and modernBankTabs[3] == 8,
     "Test 14d: Dynamic modern bank tabs query failed")
+
+_G.C_Bank = {
+    FetchPurchasedBankTabIDs = function(bankType)
+        if bankType == 2 then -- Enum.BankType.Account
+            return { 15, 16 }
+        elseif bankType == 0 then -- Enum.BankType.Character
+            return { 6, 7, 8 }
+        end
+        return {}
+    end,
+    CanUseBank = function(bankType)
+        return bankType == 2
+    end
+}
+
+local retail1217BankTabs = Private.APIAdapter.GetBankContainerIDs()
+assert(#retail1217BankTabs == 3 and retail1217BankTabs[1] == 6 and retail1217BankTabs[3] == 8,
+    "Test 14d: Dynamic Retail 12.1.7+ bank tabs query failed")
+local retail1217WarbankTabs = b2w:GetWarbankContainers()
+assert(#retail1217WarbankTabs == 2 and retail1217WarbankTabs[1] == 15 and retail1217WarbankTabs[2] == 16,
+    "Test 14d: Dynamic Retail 12.1.7+ Warbank tab query failed")
+assert(b2w:HasPermission() == true, "Test 14d: Retail 12.1.7+ Warbank permission check failed")
 
 -- 14e: Dynamic C_Bank querying on WoW Forever (9-tab Camelot layout + ShouldUsePlayerBagsInBank)
 _G.Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
